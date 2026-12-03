@@ -3,26 +3,27 @@ import { pipeline, RawImage } from "https://cdn.jsdelivr.net/npm/@huggingface/tr
 let segmenterPromise = null;
 
 async function createSegmenter() {
-  const candidates = ["briaai/RMBG-1.4", "Xenova/modnet"];
-  for (const modelId of candidates) {
-    try {
-      return await pipeline("background-removal", modelId, {
-        device: "wasm",
-        progress_callback: (info) => {
-          if (info && typeof info.progress === "number") {
-            self.postMessage({
-              type: "progress",
-              percent: 15 + info.progress * 0.45,
-              pct: Math.round(info.progress),
-            });
-          }
-        },
-      });
-    } catch (err) {
-      console.warn(`Worker model ${modelId} failed, trying next...`, err);
-    }
+  const modelId = "Xenova/modnet"; // Ganti ke modnet yang jauh lebih cepat di CPU
+  try {
+    return await pipeline("background-removal", modelId, {
+      device: "wasm",
+      // Opsi ini membantu mempercepat loading dan eksekusi di beberapa browser
+      // Ganti 'true' ke 'false' jika terjadi masalah kompatibilitas
+      use_local_storage: true,
+      progress_callback: (info) => {
+        if (info && typeof info.progress === "number") {
+          self.postMessage({
+            type: "progress",
+            percent: 15 + info.progress * 0.45,
+            pct: Math.round(info.progress),
+          });
+        }
+      },
+    });
+  } catch (err) {
+    console.error(`Worker model ${modelId} failed to load.`, err);
+    throw new Error(`Failed to load model ${modelId}.`);
   }
-  throw new Error("No segmentation model available.");
 }
 
 async function getSegmenter() {
@@ -41,49 +42,21 @@ self.addEventListener("message", async (event) => {
 
     self.postMessage({ type: "status", step: "infer" });
     const rawImg = new RawImage(new Uint8ClampedArray(rgbaBuffer), width, height, 4);
-    const output = await segmenter(rawImg);
-    const cutItem = Array.isArray(output) ? output[0] : output;
-
-    let outWidth = width;
-    let outHeight = height;
-    let outData = null;
-
-    if (cutItem && cutItem.data && cutItem.width && cutItem.height) {
-      outWidth = cutItem.width;
-      outHeight = cutItem.height;
-      if (cutItem.channels === 4) {
-        outData = new Uint8ClampedArray(cutItem.data);
-      } else if (cutItem.channels === 1) {
-        outData = new Uint8ClampedArray(outWidth * outHeight * 4);
-        const orig = new Uint8ClampedArray(rgbaBuffer);
-        for (let i = 0, p = 0; i < cutItem.data.length; i++, p += 4) {
-          outData[p] = orig[p] ?? 0;
-          outData[p + 1] = orig[p + 1] ?? 0;
-          outData[p + 2] = orig[p + 2] ?? 0;
-          outData[p + 3] = cutItem.data[i];
-        }
-      }
-    }
-
-    if (!outData && cutItem && typeof cutItem.toBlob === "function") {
-      const blob = await cutItem.toBlob();
-      const buffer = await blob.arrayBuffer();
-      self.postMessage(
-        { type: "result-blob", buffer, mime: blob.type || "image/png" },
-        [buffer]
-      );
-      return;
-    }
-
-    if (!outData) {
-      throw new Error("Empty segmentation output.");
-    }
-
-    const transferable = outData.buffer;
+    const output = await segmenter(rawImg, {
+      // Opsi inferensi untuk kecepatan ekstra
+      background: [255, 255, 255, 255], // Putih pekat sebagai mask background
+      format: "png", // Output sebagai blob PNG (sering lebih cepat di-handle)
+    });
+    
+    // Ambil hasil sebagai blob untuk transfer lebih cepat ke main thread
+    const blob = await output.toBlob();
+    const buffer = await blob.arrayBuffer();
+    
     self.postMessage(
-      { type: "result-rgba", rgbaBuffer: transferable, width: outWidth, height: outHeight },
-      [transferable]
+      { type: "result-blob", buffer, mime: blob.type || "image/png" },
+      [buffer]
     );
+
   } catch (err) {
     self.postMessage({
       type: "error",
