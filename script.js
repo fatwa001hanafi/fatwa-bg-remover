@@ -63,10 +63,10 @@ const TRANSLATIONS = {
     resPlaceholder: "Result will appear here",
     downloadBtn: "Download",
     stepStart: "Preparing image...",
-    stepLoad: "Loading AI model in background worker...",
+    stepLoad: "Loading fast AI model in worker...",
     stepAssets: "Loading model assets ({pct}%)...",
     stepInfer: "Removing background...",
-    stepClean: "Cleaning leftover white specks...",
+    stepClean: "Advanced post-processing edge polish...",
     stepDone: "Done!",
     stepFailed: "Failed to process image.",
     alertError: "Failed to process image. Check Console (F12) for details.",
@@ -95,10 +95,10 @@ const TRANSLATIONS = {
     resPlaceholder: "Hasil bakal muncul di sini",
     downloadBtn: "Download",
     stepStart: "Menyiapkan gambar...",
-    stepLoad: "Memuat model AI di background worker...",
+    stepLoad: "Memuat model AI cepat di worker...",
     stepAssets: "Memuat aset model ({pct}%)...",
     stepInfer: "Menghapus background...",
-    stepClean: "Membersihkan sisa bercak putih...",
+    stepClean: "Pembersihan tepi & pengikisan halo putih...",
     stepDone: "Selesai!",
     stepFailed: "Gagal memproses gambar.",
     alertError: "Gagal proses gambar. Cek Console (F12) buat liat detailnya.",
@@ -127,10 +127,10 @@ const TRANSLATIONS = {
     resPlaceholder: "ここに結果が表示されます",
     downloadBtn: "ダウンロード",
     stepStart: "画像を準備中...",
-    stepLoad: "バックグラウンドでAIモデルを読み込み中...",
+    stepLoad: "バックグラウンドで軽量AIモデルを読み込み中...",
     stepAssets: "モデルデータを読み込み中 ({pct}%)...",
     stepInfer: "背景を削除中...",
-    stepClean: "残った白いノイズを除去中...",
+    stepClean: "高精度エッジクリーンアップ実行中...",
     stepDone: "完了！",
     stepFailed: "画像の処理に失敗しました。",
     alertError: "画像の処理に失敗しました。詳細はConsole (F12) を確認してください。",
@@ -159,10 +159,10 @@ const TRANSLATIONS = {
     resPlaceholder: "El resultado aparecerá aquí",
     downloadBtn: "Descargar",
     stepStart: "Preparando imagen...",
-    stepLoad: "Cargando modelo de IA en segundo plano...",
+    stepLoad: "Cargando modelo rápido en segundo plano...",
     stepAssets: "Cargando recursos del modelo ({pct}%)...",
     stepInfer: "Eliminando fondo...",
-    stepClean: "Limpiando restos blancos...",
+    stepClean: "Pulido avanzado de bordes y halo...",
     stepDone: "¡Listo!",
     stepFailed: "Error al procesar la imagen.",
     alertError: "Error al procesar la imagen. Revisa la Consola (F12) para más detalles.",
@@ -284,7 +284,7 @@ function updateDownloadLink() {
   downloadLink.style.display = "inline-block";
 }
 
-function getSafeSize(width, height, maxSide = 896) {
+function getSafeSize(width, height, maxSide = 704) {
   if (width <= maxSide && height <= maxSide) {
     return { width, height };
   }
@@ -300,24 +300,124 @@ function getSafeSize(width, height, maxSide = 896) {
   };
 }
 
-// Hapus sisa bercak putih semi-transparan di pinggiran dan sapu bercak kecil terpisah
-function cleanWhiteSparks(ctx, width, height) {
+// ALGORITMA UTAMA PERBAIKAN: Advanced Matting, Erosion, & Despeckle 
+function performSuperCleanEdge(ctx, width, height) {
   const imgData = ctx.getImageData(0, 0, width, height);
   const data = imgData.data;
 
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i];
-    const g = data[i + 1];
-    const b = data[i + 2];
-    const a = data[i + 3];
+  const width4 = width * 4;
+  const size = data.length;
+  const tempAlpha = new Uint8ClampedArray(width * height);
 
-    if (a < 150) {
-      data[i + 3] = 0;
-      continue;
+  // Buffer asali alpha diisi
+  for (let i = 0; i < size; i += 4) {
+    tempAlpha[i / 4] = data[i + 3];
+  }
+
+  // 1. ALGORITMA EDGE EROSION AGRESIF & COLOR MATTING (Hilangkan fringe putih luar)
+  const isBoundaryWhite = (idx) => {
+    const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+    // Deteksi piksel berwarna putih samar yang berada di dekat kegelapan/kebosanan outline
+    return (r > 190 && g > 190 && b > 190);
+  };
+
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const idx = (y * width + x) * 4;
+      const alphaIdx = y * width + x;
+
+      if (tempAlpha[alphaIdx] > 10) {
+        // Cek ketetanggaan 8-arah, apakah ada area transparan atau outline tipis
+        let neighborTransparent = false;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const ny = y + dy;
+            const nx = x + dx;
+            if (tempAlpha[ny * width + nx] < 120) {
+              neighborTransparent = true;
+              break;
+            }
+          }
+        }
+
+        // Kalau dekat transparansi DAN warnanya cenderung putih/abu terang, sikat habis
+        if (neighborTransparent && isBoundaryWhite(idx)) {
+          data[idx + 3] = 0;
+          tempAlpha[alphaIdx] = 0;
+        } else if (neighborTransparent) {
+          // Kikis tipis area tepi biar ga terlalu bergerigi (Erosion)
+          data[idx + 3] = Math.max(0, data[idx + 3] - 50); 
+          tempAlpha[alphaIdx] = data[idx + 3];
+        }
+      }
     }
+  }
 
-    if (a < 245 && r > 215 && g > 215 && b > 215) {
-      data[i + 3] = 0;
+  // 2. DESPECKLE / REMOVE ISOLATED ARTIFACTS (BFS) 
+  // Untuk menghapus bintik-bintik putih melayang yang terputus dari objek utama
+  const visited = new Uint8Array(width * height);
+  const queue = new Int32Array(width * height);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = y * width + x;
+      if (tempAlpha[idx] > 30 && !visited[idx]) {
+        // Mulai BFS untuk deteksi luas area terhubung
+        let qHead = 0;
+        let qTail = 0;
+        queue[qTail++] = idx;
+        visited[idx] = 1;
+
+        const cluster = [];
+        let isLarge = false;
+
+        while (qHead < qTail) {
+          const curr = queue[qHead++];
+          cluster.push(curr);
+
+          if (cluster.length > 50) { // Jika cluster di atas 50px terhubung, ini pasti objek asli
+            isLarge = true;
+            // Tandai sisanya di queue tanpa perlu memproses cluster raksasa untuk efisiensi
+            while (qHead < qTail) {
+              visited[queue[qHead++]] = 1;
+            }
+            break;
+          }
+
+          const cx = curr % width;
+          const cy = Math.floor(curr / width);
+
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const ny = cy + dy;
+              const nx = cx + dx;
+              if (ny >= 0 && ny < height && nx >= 0 && nx < width) {
+                const nIdx = ny * width + nx;
+                if (tempAlpha[nIdx] > 30 && !visited[nIdx]) {
+                  visited[nIdx] = 1;
+                  queue[qTail++] = nIdx;
+                }
+              }
+            }
+          }
+        }
+
+        // Jika area terlalu kecil (isolasian putih/bintik), jadikan transparan sepenuhnya!
+        if (!isLarge) {
+          for (let i = 0; i < cluster.length; i++) {
+            const pIdx = cluster[i] * 4;
+            data[pIdx + 3] = 0;
+          }
+        }
+      }
+    }
+  }
+
+  // 3. FINAL CONTRAST SMOOTHING 
+  for (let i = 0; i < size; i += 4) {
+    if (data[i + 3] > 0 && data[i + 3] < 240) {
+      // Pertajam drop alpha di batas luar agar bersih
+      data[i + 3] = data[i + 3] > 180 ? 255 : Math.max(0, data[i + 3] - 60);
     }
   }
 
@@ -496,7 +596,7 @@ processBtn.addEventListener("click", async () => {
     const { width, height } = getSafeSize(
       loadedImage.naturalWidth || loadedImage.width,
       loadedImage.naturalHeight || loadedImage.height,
-      896
+      704
     );
 
     const tempCanvas = document.createElement("canvas");
@@ -514,7 +614,9 @@ processBtn.addEventListener("click", async () => {
     cleanCanvas.height = height;
     const cleanCtx = cleanCanvas.getContext("2d");
     cleanCtx.drawImage(rawCutImg, 0, 0, width, height);
-    cleanWhiteSparks(cleanCtx, width, height);
+    
+    // MENJALANKAN POST PROCESSING SUPER AGRESIF
+    performSuperCleanEdge(cleanCtx, width, height);
 
     const cleanedImg = new Image();
     await new Promise((resolve, reject) => {
