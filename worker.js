@@ -2,20 +2,32 @@ import { pipeline, RawImage } from "https://cdn.jsdelivr.net/npm/@huggingface/tr
 
 let segmenterPromise = null;
 
+async function createSegmenter() {
+  const candidates = ["briaai/RMBG-1.4", "Xenova/modnet"];
+  for (const modelId of candidates) {
+    try {
+      return await pipeline("background-removal", modelId, {
+        device: "wasm",
+        progress_callback: (info) => {
+          if (info && typeof info.progress === "number") {
+            self.postMessage({
+              type: "progress",
+              percent: 15 + info.progress * 0.45,
+              pct: Math.round(info.progress),
+            });
+          }
+        },
+      });
+    } catch (err) {
+      console.warn(`Worker model ${modelId} failed, trying next...`, err);
+    }
+  }
+  throw new Error("No segmentation model available.");
+}
+
 async function getSegmenter() {
   if (!segmenterPromise) {
-    segmenterPromise = pipeline("background-removal", "briaai/RMBG-1.4", {
-      device: "wasm",
-      progress_callback: (info) => {
-        if (info && typeof info.progress === "number") {
-          self.postMessage({
-            type: "progress",
-            percent: 15 + info.progress * 0.45,
-            pct: Math.round(info.progress),
-          });
-        }
-      },
-    });
+    segmenterPromise = createSegmenter();
   }
   return segmenterPromise;
 }
