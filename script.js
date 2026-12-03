@@ -1,5 +1,3 @@
-import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
-
 const langDropdown = document.getElementById("langDropdown");
 const langTrigger = document.getElementById("langTrigger");
 const langMenu = document.getElementById("langMenu");
@@ -9,8 +7,6 @@ const langCurrentFlag = document.getElementById("langCurrentFlag");
 const fileInput = document.getElementById("fileInput");
 const dropZone = document.getElementById("dropZone");
 const fileNameText = document.getElementById("fileNameText");
-const modeSelect = document.getElementById("modeSelect");
-const enhanceSelect = document.getElementById("enhanceSelect");
 const bgPresetSelect = document.getElementById("bgPresetSelect");
 const customColorBox = document.getElementById("customColorBox");
 const bgColorPicker = document.getElementById("bgColorPicker");
@@ -45,16 +41,9 @@ const LANG_NAMES = {
 const TRANSLATIONS = {
   en: {
     langLabel: "Language",
-    subtitle: "Remove backgrounds & enhance images directly in your browser, free and unlimited.",
+    subtitle: "Remove backgrounds directly in your browser, free and unlimited.",
     dropTitle: "Click or drag an image here",
     dropHint: "Supports PNG, JPG, WEBP",
-    modeLabel: "Image Type",
-    modeAuto: "Auto (General)",
-    modePhoto: "Real Photo",
-    modeIllus: "Illustration / Anime",
-    enhanceLabel: "Enhance",
-    enhanceLight: "Light",
-    enhanceVivid: "Sharp & Vivid",
     bgLabel: "Background",
     bgTransparent: "Transparent",
     bgRed: "ID Photo Red (#dc2626)",
@@ -74,30 +63,19 @@ const TRANSLATIONS = {
     resPlaceholder: "Result will appear here",
     downloadBtn: "Download",
     stepStart: "Preparing image...",
-    stepCache: "Model {model} ready from cache...",
-    stepDownload: "Downloading / loading model {model}...",
+    stepLoad: "Loading AI model in background worker...",
     stepAssets: "Loading model assets ({pct}%)...",
-    stepModelReady: "Model loaded.",
-    stepResize: "Adjusting image resolution...",
-    stepRemoveBg: "Removing background with AI...",
-    stepClean: "Cleaning edges & building result...",
-    stepApplyBg: "Applying background & enhancement...",
+    stepInfer: "Removing background...",
+    stepClean: "Cleaning leftover white specks...",
     stepDone: "Done!",
     stepFailed: "Failed to process image.",
     alertError: "Failed to process image. Check Console (F12) for details.",
   },
   id: {
     langLabel: "Bahasa",
-    subtitle: "Hapus background & perjelas gambar langsung di browser, gratis tanpa batas.",
+    subtitle: "Hapus background langsung di browser, gratis tanpa batas.",
     dropTitle: "Pilih atau tarik gambar ke sini",
     dropHint: "Mendukung PNG, JPG, WEBP",
-    modeLabel: "Tipe Gambar",
-    modeAuto: "Auto (General)",
-    modePhoto: "Foto Nyata",
-    modeIllus: "Ilustrasi / Anime",
-    enhanceLabel: "Enhance",
-    enhanceLight: "Ringan",
-    enhanceVivid: "Tajam & Cerah",
     bgLabel: "Background",
     bgTransparent: "Transparan",
     bgRed: "Pas Foto Merah (#dc2626)",
@@ -117,30 +95,19 @@ const TRANSLATIONS = {
     resPlaceholder: "Hasil bakal muncul di sini",
     downloadBtn: "Download",
     stepStart: "Menyiapkan gambar...",
-    stepCache: "Model {model} siap dari cache...",
-    stepDownload: "Mengunduh / memuat model {model}...",
+    stepLoad: "Memuat model AI di background worker...",
     stepAssets: "Memuat aset model ({pct}%)...",
-    stepModelReady: "Model selesai dimuat.",
-    stepResize: "Menyesuaikan resolusi gambar...",
-    stepRemoveBg: "Menghapus background dengan AI...",
-    stepClean: "Membersihkan tepi & menyusun hasil...",
-    stepApplyBg: "Menerapkan background & enhance...",
+    stepInfer: "Menghapus background...",
+    stepClean: "Membersihkan sisa bercak putih...",
     stepDone: "Selesai!",
     stepFailed: "Gagal memproses gambar.",
     alertError: "Gagal proses gambar. Cek Console (F12) buat liat detailnya.",
   },
   ja: {
     langLabel: "言語",
-    subtitle: "ブラウザ上で直接背景を削除＆高画質化。無料で無制限に使えます。",
+    subtitle: "ブラウザ上で直接背景を削除。無料で無制限に使えます。",
     dropTitle: "クリックまたは画像をここにドラッグ",
     dropHint: "PNG、JPG、WEBP に対応",
-    modeLabel: "画像タイプ",
-    modeAuto: "自動（汎用）",
-    modePhoto: "実写写真",
-    modeIllus: "イラスト / アニメ",
-    enhanceLabel: "補正",
-    enhanceLight: "ナチュラル",
-    enhanceVivid: "くっきり鮮明",
     bgLabel: "背景",
     bgTransparent: "透明",
     bgRed: "証明写真 赤 (#dc2626)",
@@ -160,30 +127,19 @@ const TRANSLATIONS = {
     resPlaceholder: "ここに結果が表示されます",
     downloadBtn: "ダウンロード",
     stepStart: "画像を準備中...",
-    stepCache: "キャッシュからモデル {model} を読み込みました...",
-    stepDownload: "モデル {model} をダウンロード / 読み込み中...",
+    stepLoad: "バックグラウンドでAIモデルを読み込み中...",
     stepAssets: "モデルデータを読み込み中 ({pct}%)...",
-    stepModelReady: "モデルの読み込みが完了しました。",
-    stepResize: "解像度を調整中...",
-    stepRemoveBg: "AIで背景を削除中...",
-    stepClean: "輪郭を補正して仕上げ中...",
-    stepApplyBg: "背景と補正を適用中...",
+    stepInfer: "背景を削除中...",
+    stepClean: "残った白いノイズを除去中...",
     stepDone: "完了！",
     stepFailed: "画像の処理に失敗しました。",
     alertError: "画像の処理に失敗しました。詳細はConsole (F12) を確認してください。",
   },
   es: {
     langLabel: "Idioma",
-    subtitle: "Elimina fondos y mejora imágenes directamente en tu navegador, gratis y sin límites.",
+    subtitle: "Elimina fondos directamente en tu navegador, gratis y sin límites.",
     dropTitle: "Haz clic o arrastra una imagen aquí",
     dropHint: "Compatible con PNG, JPG, WEBP",
-    modeLabel: "Tipo de Imagen",
-    modeAuto: "Auto (General)",
-    modePhoto: "Foto Real",
-    modeIllus: "Ilustración / Anime",
-    enhanceLabel: "Mejora",
-    enhanceLight: "Suave",
-    enhanceVivid: "Nítido y Vívido",
     bgLabel: "Fondo",
     bgTransparent: "Transparente",
     bgRed: "Foto Carnet Rojo (#dc2626)",
@@ -203,18 +159,20 @@ const TRANSLATIONS = {
     resPlaceholder: "El resultado aparecerá aquí",
     downloadBtn: "Descargar",
     stepStart: "Preparando imagen...",
-    stepCache: "Modelo {model} listo desde caché...",
-    stepDownload: "Descargando / cargando modelo {model}...",
+    stepLoad: "Cargando modelo de IA en segundo plano...",
     stepAssets: "Cargando recursos del modelo ({pct}%)...",
-    stepModelReady: "Modelo cargado.",
-    stepResize: "Ajustando resolución de imagen...",
-    stepRemoveBg: "Eliminando fondo con IA...",
-    stepClean: "Limpiando bordes y generando resultado...",
-    stepApplyBg: "Aplicando fondo y mejora...",
+    stepInfer: "Eliminando fondo...",
+    stepClean: "Limpiando restos blancos...",
     stepDone: "¡Listo!",
     stepFailed: "Error al procesar la imagen.",
     alertError: "Error al procesar la imagen. Revisa la Consola (F12) para más detalles.",
   },
+};
+
+const BG_PRESET_COLORS = {
+  red: "#dc2626",
+  blue: "#2563eb",
+  white: "#ffffff",
 };
 
 let currentLang = localStorage.getItem("appLang") || "en";
@@ -225,19 +183,14 @@ let selectedFileName = "";
 let lastCutoutImage = null;
 let lastWidth = 0;
 let lastHeight = 0;
-const modelCache = {};
+let aiWorker = null;
 
-const MODEL_MAP = {
-  auto: "briaai/RMBG-1.4",
-  photo: "Xenova/modnet",
-  illustration: "briaai/RMBG-1.4",
-};
-
-const BG_PRESET_COLORS = {
-  red: "#dc2626",
-  blue: "#2563eb",
-  white: "#ffffff",
-};
+function getWorker() {
+  if (!aiWorker) {
+    aiWorker = new Worker("./worker.js", { type: "module" });
+  }
+  return aiWorker;
+}
 
 function renderFlags() {
   document.querySelectorAll(".flag-icon[data-flag]").forEach((el) => {
@@ -331,7 +284,7 @@ function updateDownloadLink() {
   downloadLink.style.display = "inline-block";
 }
 
-function getSafeSize(width, height, maxSide = 1024) {
+function getSafeSize(width, height, maxSide = 896) {
   if (width <= maxSide && height <= maxSide) {
     return { width, height };
   }
@@ -347,39 +300,8 @@ function getSafeSize(width, height, maxSide = 1024) {
   };
 }
 
-async function getSegmenter(mode) {
-  const primaryModel = MODEL_MAP[mode] || MODEL_MAP.auto;
-  const fallbackModel =
-    primaryModel === "briaai/RMBG-1.4" ? "Xenova/modnet" : "briaai/RMBG-1.4";
-
-  for (const modelId of [primaryModel, fallbackModel]) {
-    if (modelCache[modelId]) {
-      setProgress(35, t("stepCache", { model: modelId }));
-      return modelCache[modelId];
-    }
-    try {
-      setProgress(15, t("stepDownload", { model: modelId }));
-      const instance = await pipeline("background-removal", modelId, {
-        device: "wasm",
-        progress_callback: (info) => {
-          if (info && typeof info.progress === "number") {
-            const mapped = 15 + info.progress * 0.35;
-            setProgress(mapped, t("stepAssets", { pct: Math.round(info.progress) }));
-          }
-        },
-      });
-      modelCache[modelId] = instance;
-      setProgress(50, t("stepModelReady"));
-      return instance;
-    } catch (err) {
-      console.warn(`Failed to load model ${modelId}, trying fallback...`, err);
-    }
-  }
-
-  throw new Error("All segmentation models failed to load.");
-}
-
-function cleanEdgeAlpha(ctx, width, height, alphaThreshold = 40, cleanWhiteFringe = false) {
+// Hapus sisa bercak putih semi-transparan di pinggiran dan sapu bercak kecil terpisah
+function cleanWhiteSparks(ctx, width, height) {
   const imgData = ctx.getImageData(0, 0, width, height);
   const data = imgData.data;
 
@@ -387,14 +309,14 @@ function cleanEdgeAlpha(ctx, width, height, alphaThreshold = 40, cleanWhiteFring
     const r = data[i];
     const g = data[i + 1];
     const b = data[i + 2];
-    const alpha = data[i + 3];
+    const a = data[i + 3];
 
-    if (alpha <= alphaThreshold) {
+    if (a < 150) {
       data[i + 3] = 0;
       continue;
     }
 
-    if (cleanWhiteFringe && alpha < 230 && r > 225 && g > 225 && b > 225) {
+    if (a < 245 && r > 215 && g > 215 && b > 215) {
       data[i + 3] = 0;
     }
   }
@@ -402,44 +324,62 @@ function cleanEdgeAlpha(ctx, width, height, alphaThreshold = 40, cleanWhiteFring
   ctx.putImageData(imgData, 0, 0);
 }
 
-function getEnhanceFilter(enhanceMode) {
-  if (enhanceMode === "vivid") {
-    return "contrast(1.1) saturate(1.14) brightness(1.03)";
-  }
-  return "contrast(1.04) saturate(1.04) brightness(1.01)";
-}
-
-async function itemToImage(item) {
-  let sourceUrl = "";
-  let revokeAfterLoad = false;
-
-  if (item && typeof item.toBlob === "function") {
-    const blob = await item.toBlob();
-    sourceUrl = URL.createObjectURL(blob);
-    revokeAfterLoad = true;
-  } else if (item && typeof item.toDataURL === "function") {
-    sourceUrl = item.toDataURL();
-  } else if (typeof item === "string") {
-    sourceUrl = item;
-  } else {
-    throw new Error("Unrecognized segmentation output format.");
-  }
-
+function runWorkerInference(rgbaBuffer, width, height) {
   return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      if (revokeAfterLoad) {
-        URL.revokeObjectURL(sourceUrl);
+    const worker = getWorker();
+
+    const onMessage = (event) => {
+      const msg = event.data;
+      if (msg.type === "progress") {
+        setProgress(msg.percent, t("stepAssets", { pct: msg.pct }));
+      } else if (msg.type === "status") {
+        if (msg.step === "load") setProgress(15, t("stepLoad"));
+        if (msg.step === "infer") setProgress(65, t("stepInfer"));
+      } else if (msg.type === "result-rgba") {
+        cleanup();
+        const c = document.createElement("canvas");
+        c.width = msg.width;
+        c.height = msg.height;
+        const cx = c.getContext("2d");
+        const id = new ImageData(new Uint8ClampedArray(msg.rgbaBuffer), msg.width, msg.height);
+        cx.putImageData(id, 0, 0);
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Failed to load result RGBA image."));
+        img.src = c.toDataURL("image/png");
+      } else if (msg.type === "result-blob") {
+        cleanup();
+        const blob = new Blob([msg.buffer], { type: msg.mime });
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          resolve(img);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("Failed to load result blob."));
+        };
+        img.src = url;
+      } else if (msg.type === "error") {
+        cleanup();
+        reject(new Error(msg.message));
       }
-      resolve(img);
     };
-    img.onerror = () => {
-      if (revokeAfterLoad) {
-        URL.revokeObjectURL(sourceUrl);
-      }
-      reject(new Error("Failed to load segmentation output."));
+
+    const onError = (err) => {
+      cleanup();
+      reject(new Error(err.message || "Worker error."));
     };
-    img.src = sourceUrl;
+
+    function cleanup() {
+      worker.removeEventListener("message", onMessage);
+      worker.removeEventListener("error", onError);
+    }
+
+    worker.addEventListener("message", onMessage);
+    worker.addEventListener("error", onError);
+    worker.postMessage({ rgbaBuffer, width, height }, [rgbaBuffer]);
   });
 }
 
@@ -457,9 +397,7 @@ function renderFinalCanvas() {
     ctx.fillRect(0, 0, lastWidth, lastHeight);
   }
 
-  ctx.filter = getEnhanceFilter(enhanceSelect.value);
   ctx.drawImage(lastCutoutImage, 0, 0, lastWidth, lastHeight);
-  ctx.filter = "none";
 
   resultCanvas.classList.add("ready");
   resPlaceholder.style.display = "none";
@@ -543,10 +481,6 @@ bgColorPicker.addEventListener("input", () => {
   renderFinalCanvas();
 });
 
-enhanceSelect.addEventListener("change", () => {
-  renderFinalCanvas();
-});
-
 formatSelect.addEventListener("change", () => {
   updateDownloadLink();
 });
@@ -554,20 +488,15 @@ formatSelect.addEventListener("change", () => {
 processBtn.addEventListener("click", async () => {
   if (!loadedImage) return;
 
-  const selectedMode = modeSelect.value;
-
   processBtn.disabled = true;
   processBtn.textContent = t("processingBtn");
   setProgress(5, t("stepStart"));
 
   try {
-    const segmenter = await getSegmenter(selectedMode);
-
-    setProgress(58, t("stepResize"));
     const { width, height } = getSafeSize(
       loadedImage.naturalWidth || loadedImage.width,
       loadedImage.naturalHeight || loadedImage.height,
-      1024
+      896
     );
 
     const tempCanvas = document.createElement("canvas");
@@ -576,25 +505,16 @@ processBtn.addEventListener("click", async () => {
     const tempCtx = tempCanvas.getContext("2d");
     tempCtx.drawImage(loadedImage, 0, 0, width, height);
 
-    setProgress(72, t("stepRemoveBg"));
-    const inputDataUrl = tempCanvas.toDataURL("image/png");
-    const output = await segmenter(inputDataUrl);
-    const cutItem = Array.isArray(output) ? output[0] : output;
+    const rgba = tempCtx.getImageData(0, 0, width, height).data.buffer;
+    const rawCutImg = await runWorkerInference(rgba, width, height);
 
     setProgress(86, t("stepClean"));
-    const rawCutImg = await itemToImage(cutItem);
-
     const cleanCanvas = document.createElement("canvas");
     cleanCanvas.width = width;
     cleanCanvas.height = height;
     const cleanCtx = cleanCanvas.getContext("2d");
     cleanCtx.drawImage(rawCutImg, 0, 0, width, height);
-
-    if (selectedMode === "illustration") {
-      cleanEdgeAlpha(cleanCtx, width, height, 130, true);
-    } else {
-      cleanEdgeAlpha(cleanCtx, width, height, 45, false);
-    }
+    cleanWhiteSparks(cleanCtx, width, height);
 
     const cleanedImg = new Image();
     await new Promise((resolve, reject) => {
@@ -607,9 +527,7 @@ processBtn.addEventListener("click", async () => {
     lastWidth = width;
     lastHeight = height;
 
-    setProgress(96, t("stepApplyBg"));
     renderFinalCanvas();
-
     setProgress(100, t("stepDone"));
   } catch (err) {
     console.error("Processing error:", err);
